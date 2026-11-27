@@ -88,6 +88,17 @@ class TestFileDetector(unittest.TestCase):
         outputs = detector.detect_output_files(self.tmpdir)
         self.assertEqual(outputs, ['lig1_out.pdbqt'])
 
+    def test_deduplicates_converted_ligands_and_receptors(self):
+        names = ['rec.pdb', 'rec.pdbqt', 'PJ-1.smi', 'PJ-1.pdbqt', 'PJ-2.smi']
+        for name in names:
+            with open(os.path.join(self.tmpdir, name), 'w') as f:
+                f.write('test\n')
+
+        detector = FileDetector()
+        receptors, ligands = detector.detect_files(self.tmpdir, exclude_receptors=['rec.pdbqt'])
+        self.assertEqual(receptors, ['rec.pdb', 'rec.pdbqt'])
+        self.assertEqual(ligands, ['PJ-1.pdbqt', 'PJ-2.smi'])
+
 
 class TestFileConverter(unittest.TestCase):
     def setUp(self):

@@ -22,8 +22,9 @@ class FileDetector:
             for item in exclude_receptors:
                 excluded.add(os.path.basename(item).lower())
 
-        receptor_files = []
-        ligand_files = []
+        pdb_stems = set()
+        ligand_source_stems = set()
+        candidates = []
 
         with os.scandir(directory) as entries:
             for entry in entries:
@@ -35,12 +36,33 @@ class FileDetector:
                 if lower_name.endswith('_out.pdbqt'):
                     continue
 
-                _, ext = os.path.splitext(lower_name)
-                if ext in self.RECEPTOR_EXTENSIONS:
-                    receptor_files.append(name)
-                if ext in self.LIGAND_EXTENSIONS and lower_name not in excluded:
-                    ligand_files.append(name)
+                stem, ext = os.path.splitext(lower_name)
+                if ext == '.pdb':
+                    pdb_stems.add(stem)
+                elif ext in ('.sdf', '.smi', '.mol2'):
+                    ligand_source_stems.add(stem)
 
+                candidates.append((name, lower_name, stem, ext))
+
+        receptor_files = []
+        ligand_by_stem = {}
+        priority = {'.pdbqt': 0, '.mol2': 1, '.sdf': 2, '.smi': 3}
+
+        for name, lower_name, stem, ext in candidates:
+            if ext in self.RECEPTOR_EXTENSIONS:
+                # Skip .pdbqt files that are converted ligands (matching .smi/.sdf/.mol2)
+                if not (ext == '.pdbqt' and stem in ligand_source_stems):
+                    receptor_files.append(name)
+
+            if ext in self.LIGAND_EXTENSIONS and lower_name not in excluded:
+                # Skip .pdbqt files that are converted receptors (matching .pdb)
+                if ext == '.pdbqt' and stem in pdb_stems:
+                    continue
+                prev = ligand_by_stem.get(stem)
+                if prev is None or priority.get(ext, 99) < priority.get(prev[1], 99):
+                    ligand_by_stem[stem] = (name, ext)
+
+        ligand_files = [pair[0] for pair in ligand_by_stem.values()]
         receptor_files.sort()
         ligand_files.sort()
         return receptor_files, ligand_files
