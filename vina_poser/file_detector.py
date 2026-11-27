@@ -58,6 +58,9 @@ class FileDetector:
                 # Skip .pdbqt files that are converted receptors (matching .pdb)
                 if ext == '.pdbqt' and stem in pdb_stems:
                     continue
+                # Skip broken/empty .pdbqt files that contain no ATOM/HETATM records
+                if ext == '.pdbqt' and not self._pdbqt_has_atoms(os.path.join(directory, name)):
+                    continue
                 prev = ligand_by_stem.get(stem)
                 if prev is None or priority.get(ext, 99) < priority.get(prev[1], 99):
                     ligand_by_stem[stem] = (name, ext)
@@ -79,3 +82,15 @@ class FileDetector:
                     outputs.append(entry.name)
         outputs.sort()
         return outputs
+
+    @staticmethod
+    def _pdbqt_has_atoms(pdbqt_path):
+        """Return True if a PDBQT file contains at least one ATOM or HETATM line."""
+        try:
+            with open(pdbqt_path, 'r') as f:
+                for line in f:
+                    if line.startswith(('ATOM  ', 'HETATM')):
+                        return True
+        except OSError:
+            return False
+        return False

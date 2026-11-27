@@ -89,15 +89,18 @@ class TestFileDetector(unittest.TestCase):
         self.assertEqual(outputs, ['lig1_out.pdbqt'])
 
     def test_deduplicates_converted_ligands_and_receptors(self):
-        names = ['rec.pdb', 'rec.pdbqt', 'PJ-1.smi', 'PJ-1.pdbqt', 'PJ-2.smi']
+        names = ['rec.pdb', 'rec.pdbqt', 'PJ-1.smi', 'PJ-1.pdbqt', 'PJ-2.smi', 'PJ-3.smi', 'PJ-3.pdbqt']
         for name in names:
             with open(os.path.join(self.tmpdir, name), 'w') as f:
-                f.write('test\n')
+                if name == 'PJ-1.pdbqt':
+                    f.write('ATOM      1  C1  LIG     1       0.000   0.000   0.000\n')
+                else:
+                    f.write('TORSDOF 0\n')
 
         detector = FileDetector()
         receptors, ligands = detector.detect_files(self.tmpdir, exclude_receptors=['rec.pdbqt'])
         self.assertEqual(receptors, ['rec.pdb', 'rec.pdbqt'])
-        self.assertEqual(ligands, ['PJ-1.pdbqt', 'PJ-2.smi'])
+        self.assertEqual(ligands, ['PJ-1.pdbqt', 'PJ-2.smi', 'PJ-3.smi'])
 
 
 class TestFileConverter(unittest.TestCase):
@@ -118,7 +121,7 @@ class TestFileConverter(unittest.TestCase):
         def fake_run(cmd, **kwargs):
             out_idx = cmd.index('-O') + 1
             with open(cmd[out_idx], 'w') as f:
-                f.write('ATOM 1\n')
+                f.write('ATOM      1  C1  LIG     1       0.000   0.000   0.000\n')
             return mock.Mock(stdout='', stderr='')
 
         converter = FileConverter()

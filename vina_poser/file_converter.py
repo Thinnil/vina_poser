@@ -48,14 +48,91 @@ class FileConverter:
                 continue
 
             output_file = base + '.pdbqt'
-            cmd = ['obabel'] + format_map[ext_lower] + [ligand_file, '-opdbqt', '-O', output_file]
             if ext_lower == '.smi':
-                cmd.append('--gen3d')
+                self._convert_smiles_to_pdbqt(ligand_file, output_file)
+            else:
+                cmd = (
+                    ['obabel']
+                    + format_map[ext_lower]
+                    + [ligand_file, '-opdbqt', '-O', output_file]
+                )
+                self._run_obabel(cmd, output_file)
 
-            self._run_obabel(cmd, output_file)
+            if not self._pdbqt_has_atoms(output_file):
+                raise RuntimeError(
+                    'Converted ligand {0} contains no ATOM/HETATM records.'.format(output_file)
+                )
             converted_files.append(output_file)
 
         return converted_files
+
+    def _convert_smiles_to_pdbqt(self, smi_file, output_file):
+        """Convert SMILES to 3D PDBQT, preferring RDKit 3D embedding + obabel."""
+        if self._try_rdkit_smi_to_sdf_to_pdbqt(smi_file, output_file):
+            return
+        cmd = ['obabel', '-ismi', smi_file, '-opdbqt', '-O', output_file, '--gen3d', '-h']
+        self._run_obabel(cmd, output_file)
+
+    def _try_rdkit_smi_to_sdf_to_pdbqt(self, smi_file, output_file):
+        """Generate a 3D SDF with RDKit and convert to PDBQT with obabel."""
+        try:
+            from rdkit import Chem
+            from rdkit.Chem import AllChem
+        except ImportError:
+            return False
+
+        with open(smi_file, 'r') as f:
+            first_line = ''
+            for line in f:
+                stripped = line.strip()
+                if stripped:
+                    first_line = stripped
+                    break
+        if not first_line:
+            raise RuntimeError('SMILES file is empty: {0}'.format(smi_file))
+
+        parts = first_line.split()
+        smiles = parts[0]
+        mol_name = parts[1] if len(parts) > 1 else os.path.splitext(os.path.basename(smi_file))[0]
+
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            raise RuntimeError('Invalid SMILES in {0}: {1}'.format(smi_file, smiles))
+
+        mol = Chem.AddHs(mol)
+        status = AllChem.EmbedMolecule(mol, AllChem.ETKDGv3())
+        if status != 0:
+            status = AllChem.EmbedMolecule(mol, AllChem.ETKDG())
+        if status != 0:
+            return False
+        try:
+            AllChem.MMFFOptimizeMolecule(mol)
+        except Exception:
+            pass
+        mol.SetProp('_Name', mol_name)
+
+        tmp_sdf = os.path.splitext(output_file)[0] + '_tmp3d.sdf'
+        try:
+            writer = Chem.SDWriter(tmp_sdf)
+            writer.write(mol)
+            writer.close()
+            cmd = ['obabel', '-isdf', tmp_sdf, '-opdbqt', '-O', output_file]
+            self._run_obabel(cmd, output_file)
+            return self._pdbqt_has_atoms(output_file)
+        finally:
+            if os.path.isfile(tmp_sdf):
+                os.remove(tmp_sdf)
+
+    @staticmethod
+    def _pdbqt_has_atoms(pdbqt_file):
+        """Return True if pdbqt_file contains at least one ATOM or HETATM line."""
+        if not os.path.isfile(pdbqt_file):
+            return False
+        with open(pdbqt_file, 'r') as f:
+            for line in f:
+                if line.startswith(('ATOM  ', 'HETATM')):
+                    return True
+        return False
 
     def _run_obabel(self, cmd, output_file):
         """Execute obabel command safely and verify the output file exists."""
