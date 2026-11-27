@@ -88,6 +88,15 @@ class TestFileDetector(unittest.TestCase):
         outputs = detector.detect_output_files(self.tmpdir)
         self.assertEqual(outputs, ['lig1_out.pdbqt'])
 
+        sub_dir = os.path.join(self.tmpdir, 'lig2')
+        os.makedirs(sub_dir)
+        with open(os.path.join(sub_dir, 'lig2_out.pdbqt'), 'w') as f:
+            f.write('MODEL 1\n')
+        self.assertEqual(
+            detector.detect_output_files(self.tmpdir),
+            ['lig1_out.pdbqt', os.path.join('lig2', 'lig2_out.pdbqt')],
+        )
+
     def test_deduplicates_converted_ligands_and_receptors(self):
         names = ['rec.pdb', 'rec.pdbqt', 'PJ-1.smi', 'PJ-1.pdbqt', 'PJ-2.smi', 'PJ-3.smi', 'PJ-3.pdbqt']
         for name in names:

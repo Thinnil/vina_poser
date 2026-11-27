@@ -71,7 +71,7 @@ class FileDetector:
         return receptor_files, ligand_files
 
     def detect_output_files(self, directory='.'):
-        """Return sorted list of docking output files (*_out.pdbqt) in directory."""
+        """Return sorted list of docking output files (*_out.pdbqt) in directory or ligand subdirs."""
         if not os.path.isdir(directory):
             return []
 
@@ -80,6 +80,14 @@ class FileDetector:
             for entry in entries:
                 if entry.is_file() and entry.name.lower().endswith('_out.pdbqt'):
                     outputs.append(entry.name)
+                elif entry.is_dir() and entry.name != 'poses':
+                    try:
+                        with os.scandir(entry.path) as sub_entries:
+                            for sub in sub_entries:
+                                if sub.is_file() and sub.name.lower().endswith('_out.pdbqt'):
+                                    outputs.append(os.path.join(entry.name, sub.name))
+                    except OSError:
+                        pass
         outputs.sort()
         return outputs
 
