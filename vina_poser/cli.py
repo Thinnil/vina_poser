@@ -229,11 +229,12 @@ class CLI:
         if geom_res:
             print(
                 'Topological classification complete: {0} poses -> {1}, '
-                '{2} best cluster poses -> {3}.'.format(
+                '{2} best cluster poses -> {3} (copied to {4}).'.format(
                     geom_res['num_classified'],
                     geom_res['pose_class_csv'],
                     geom_res['num_best_poses'],
                     geom_res['best_poses_csv'],
+                    geom_res['best_poses_dir'],
                 )
             )
         else:

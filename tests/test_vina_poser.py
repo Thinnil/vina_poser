@@ -330,6 +330,8 @@ class TestGeometryClassifierAndOrganizer(unittest.TestCase):
         self.assertEqual(res['num_best_poses'], 2)
         self.assertTrue(os.path.isfile(res['pose_class_csv']))
         self.assertTrue(os.path.isfile(res['best_poses_csv']))
+        self.assertTrue(os.path.isfile(os.path.join(res['best_poses_dir'], 'ligA_NS.mol2')))
+        self.assertTrue(os.path.isfile(os.path.join(res['best_poses_dir'], 'ligA_FS.mol2')))
 
         moved = organize_ligand_files(self.tmpdir)
         self.assertIn('ligA', moved)

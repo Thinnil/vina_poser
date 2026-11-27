@@ -261,7 +261,9 @@ def classify_and_select_poses(output_files, base_dir='poses', branch_threshold=B
       - <base_dir>/best_poses.csv
     """
     mol2_dir = os.path.join(base_dir, 'poses_mol2')
+    best_poses_dir = os.path.join(base_dir, 'best_poses')
     os.makedirs(mol2_dir, exist_ok=True)
+    os.makedirs(best_poses_dir, exist_ok=True)
     split_pdbqt_to_mol2(output_files, mol2_dir)
 
     mol2_files = sorted(
@@ -387,11 +389,22 @@ def classify_and_select_poses(output_files, base_dir='poses', branch_threshold=B
                     best_angle = dev_spine + dev_wing
                     best_item = p
             if best_item is not None:
+                sense_tag = 'NS' if best_item['s_cat'] == 'nat_sense' else 'FS'
+                if is_propeller and best_item['w_cat'] != 'N/A':
+                    exported_name = '{0}_{1}_{2}.mol2'.format(
+                        lig_name, sense_tag, best_item['w_cat']
+                    )
+                else:
+                    exported_name = '{0}_{1}.mol2'.format(lig_name, sense_tag)
+                exported_path = os.path.join(best_poses_dir, exported_name)
+                shutil.copy2(best_item['file'], exported_path)
+
                 best_rows.append({
                     'Ligand': lig_name,
                     'Spine_Category': best_item['s_cat'],
                     'Wing_Category': best_item['w_cat'],
                     'Best_File': os.path.basename(best_item['file']),
+                    'Exported_File': exported_name,
                     'Angular_Deviation': '{0:.4f}'.format(best_angle),
                     'Vina_Score': (
                         '{0:.2f}'.format(best_item['vina_score'])
@@ -399,6 +412,7 @@ def classify_and_select_poses(output_files, base_dir='poses', branch_threshold=B
                         else 'N/A'
                     ),
                     'Original_Path': best_item['file'],
+                    'Exported_Path': exported_path,
                 })
 
     pose_class_csv = os.path.join(base_dir, 'pose_class.csv')
@@ -418,7 +432,8 @@ def classify_and_select_poses(output_files, base_dir='poses', branch_threshold=B
     _write_csv(
         best_poses_csv,
         ['Ligand', 'Spine_Category', 'Wing_Category', 'Best_File',
-         'Angular_Deviation', 'Vina_Score', 'Original_Path'],
+         'Exported_File', 'Angular_Deviation', 'Vina_Score',
+         'Original_Path', 'Exported_Path'],
         best_rows,
     )
 
@@ -427,6 +442,7 @@ def classify_and_select_poses(output_files, base_dir='poses', branch_threshold=B
         'geom_summary_csv': geom_summary_csv,
         'geom_definition': geom_log_path,
         'best_poses_csv': best_poses_csv,
+        'best_poses_dir': best_poses_dir,
         'num_classified': len(class_rows),
         'num_best_poses': len(best_rows),
     }
