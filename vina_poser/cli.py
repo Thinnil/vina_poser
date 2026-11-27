@@ -3,9 +3,9 @@ from .environment_checker import EnvironmentChecker
 from .updater import Updater
 from .file_detector import FileDetector
 from .file_converter import FileConverter
-from .docking_runner import DockingRunner
+from .docking_runner import DockingRunner, DockingParameters
 from .pose_analyzer import PoseAnalyzer
-from .methodology_logger import MethodologyLogger
+from .methodology_logger import MethodologyLogger, MethodologyLog
 
 class CLI:
     def run(self):
@@ -41,3 +41,11 @@ class CLI:
         methodology_logger.log_methodology(methodology_log)
 
         print('Docking and pose analysis completed.')
+
+
+def run():
+    CLI().run()
+
+
+if __name__ == '__main__':
+    run()
