@@ -280,5 +280,62 @@ class TestCLI(unittest.TestCase):
             shutil.rmtree(tmpdir)
 
 
+class TestGeometryClassifierAndOrganizer(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir)
+
+    def test_topological_classification_and_organize(self):
+        from vina_poser.geometry_classifier import classify_and_select_poses, organize_ligand_files
+
+        mol2_dir = os.path.join(self.tmpdir, 'poses', 'poses_mol2')
+        os.makedirs(mol2_dir)
+        out_pdbqt = os.path.join(self.tmpdir, 'ligA_out.pdbqt')
+        with open(out_pdbqt, 'w') as f:
+            f.write(SAMPLE_OUT_PDBQT)
+
+        with open(os.path.join(self.tmpdir, 'ligA.smi'), 'w') as f:
+            f.write('CCC ligA\n')
+
+        mol2_pose1 = (
+            '@<TRIPOS>MOLECULE\nligA\n4 3 0 0 0\nSMALL\nGASTEIGER\n\n'
+            '@<TRIPOS>ATOM\n'
+            '1 C1 0.0 0.0 0.0 C.3 1 LIG 0.0\n'
+            '2 C2 1.5 0.0 0.0 C.3 1 LIG 0.0\n'
+            '3 C3 3.0 0.0 0.0 C.3 1 LIG 0.0\n'
+            '4 C4 4.5 0.0 0.0 C.3 1 LIG 0.0\n'
+            '@<TRIPOS>BOND\n1 1 2 1\n2 2 3 1\n3 3 4 1\n'
+        )
+        mol2_pose2 = (
+            '@<TRIPOS>MOLECULE\nligA\n4 3 0 0 0\nSMALL\nGASTEIGER\n\n'
+            '@<TRIPOS>ATOM\n'
+            '1 C1 4.5 0.0 0.0 C.3 1 LIG 0.0\n'
+            '2 C2 3.0 0.0 0.0 C.3 1 LIG 0.0\n'
+            '3 C3 1.5 0.0 0.0 C.3 1 LIG 0.0\n'
+            '4 C4 0.0 0.0 0.0 C.3 1 LIG 0.0\n'
+            '@<TRIPOS>BOND\n1 1 2 1\n2 2 3 1\n3 3 4 1\n'
+        )
+        with open(os.path.join(mol2_dir, 'ligA_pose_1.mol2'), 'w') as f:
+            f.write(mol2_pose1)
+        with open(os.path.join(mol2_dir, 'ligA_pose_2.mol2'), 'w') as f:
+            f.write(mol2_pose2)
+
+        with mock.patch('vina_poser.geometry_classifier.split_pdbqt_to_mol2', return_value=[]):
+            res = classify_and_select_poses([out_pdbqt], base_dir=os.path.join(self.tmpdir, 'poses'))
+
+        self.assertIsNotNone(res)
+        self.assertEqual(res['num_classified'], 2)
+        self.assertEqual(res['num_best_poses'], 2)
+        self.assertTrue(os.path.isfile(res['pose_class_csv']))
+        self.assertTrue(os.path.isfile(res['best_poses_csv']))
+
+        moved = organize_ligand_files(self.tmpdir)
+        self.assertIn('ligA', moved)
+        self.assertTrue(os.path.isfile(os.path.join(self.tmpdir, 'ligA', 'ligA.smi')))
+        self.assertTrue(os.path.isfile(os.path.join(self.tmpdir, 'ligA', 'ligA_out.pdbqt')))
+
+
 if __name__ == '__main__':
     unittest.main()

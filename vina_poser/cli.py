@@ -13,6 +13,7 @@ from .docking_runner import (
 )
 from .pose_analyzer import PoseAnalyzer
 from .methodology_logger import MethodologyLogger, MethodologyLog
+from .geometry_classifier import classify_and_select_poses, organize_ligand_files
 
 
 class CLI:
@@ -218,16 +219,46 @@ class CLI:
             ref_point=(rx, ry, rz),
             output_csv=target_csv,
         )
-        self.methodology_logger.log_methodology(
-            MethodologyLog(
-                'Action: Pose Analysis\nFiles: {0}\nReference: ({1}, {2}, {3})\nCSV: {4}'.format(
-                    output_files, rx, ry, rz, output_csv
-                )
+        print(
+            'Distance & score analysis complete: {0} poses written to {1}.'.format(
+                len(result.poses), output_csv
             )
         )
-        print(
-            'Pose analysis complete. {0} poses written to {1}.'.format(
-                len(result.poses), output_csv
+
+        geom_res = classify_and_select_poses(output_files, base_dir='poses')
+        if geom_res:
+            print(
+                'Topological classification complete: {0} poses -> {1}, '
+                '{2} best cluster poses -> {3}.'.format(
+                    geom_res['num_classified'],
+                    geom_res['pose_class_csv'],
+                    geom_res['num_best_poses'],
+                    geom_res['best_poses_csv'],
+                )
+            )
+        else:
+            print(
+                'Topological MOL2 classification skipped '
+                '(no MOL2 poses generated; ensure obabel is available).'
+            )
+
+        org_choice = (
+            self.input_func('Organize ligand files into per-ligand directories? [Y/n]: ')
+            .strip()
+            .lower()
+        )
+        moved = {}
+        if org_choice in ('', 'y', 'yes'):
+            moved = organize_ligand_files('.')
+            print('Organized files into {0} ligand directories.'.format(len(moved)))
+
+        self.methodology_logger.log_methodology(
+            MethodologyLog(
+                'Action: Pose Analysis & Topological Classification\n'
+                'Files: {0}\nReference: ({1}, {2}, {3})\nCSV: {4}\n'
+                'Geometry Outputs: {5}\nOrganized Ligands: {6}'.format(
+                    output_files, rx, ry, rz, output_csv, geom_res, sorted(moved.keys())
+                )
             )
         )
 
