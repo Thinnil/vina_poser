@@ -13,6 +13,7 @@ class FileConverter:
         if ext_lower == '.pdbqt':
             if not os.path.isfile(receptor_file):
                 raise FileNotFoundError('Receptor file not found: {0}'.format(receptor_file))
+            self._sanitize_rigid_receptor_pdbqt(receptor_file)
             return receptor_file
 
         if ext_lower != '.pdb':
@@ -21,6 +22,7 @@ class FileConverter:
         output_file = base + '.pdbqt'
         cmd = ['obabel', '-ipdb', receptor_file, '-opdbqt', '-O', output_file, '-xr']
         self._run_obabel(cmd, output_file)
+        self._sanitize_rigid_receptor_pdbqt(output_file)
         return output_file
 
     def convert_ligands(self, ligand_files):
@@ -79,3 +81,17 @@ class FileConverter:
             raise RuntimeError(
                 'Open Babel did not produce expected output file: {0}'.format(output_file)
             )
+
+    @staticmethod
+    def _sanitize_rigid_receptor_pdbqt(pdbqt_file):
+        """Remove ligand-only torsion/root tags invalid for rigid Vina receptors."""
+        forbidden_prefixes = ('ROOT', 'ENDROOT', 'BRANCH', 'ENDBRANCH', 'TORSDOF')
+        with open(pdbqt_file, 'r') as f:
+            lines = f.readlines()
+        cleaned = [
+            line for line in lines
+            if not line.lstrip().startswith(forbidden_prefixes)
+        ]
+        if len(cleaned) != len(lines):
+            with open(pdbqt_file, 'w') as f:
+                f.writelines(cleaned)

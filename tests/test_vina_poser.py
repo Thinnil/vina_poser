@@ -249,6 +249,22 @@ class TestCLI(unittest.TestCase):
         finally:
             shutil.rmtree(tmpdir)
 
+    def test_convert_receptor_strips_root_tags(self):
+        from vina_poser.file_converter import FileConverter
+        tmpdir = tempfile.mkdtemp()
+        try:
+            rec_pdbqt = os.path.join(tmpdir, 'rec.pdbqt')
+            with open(rec_pdbqt, 'w') as f:
+                f.write('ROOT\nATOM      1  N   ALA A   1       1.0   2.0   3.0\nENDROOT\nTORSDOF 0\n')
+            out = FileConverter().convert_receptor(rec_pdbqt)
+            with open(out, 'r') as f:
+                content = f.read()
+            self.assertNotIn('ROOT', content)
+            self.assertNotIn('TORSDOF', content)
+            self.assertIn('ATOM', content)
+        finally:
+            shutil.rmtree(tmpdir)
+
 
 if __name__ == '__main__':
     unittest.main()
